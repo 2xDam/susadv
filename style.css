@@ -392,3 +392,13 @@ main { position: relative; z-index: 1; }
 .card .quiz-answers button:disabled { cursor: default; opacity: .55; }
 .card .quiz-answers button.right { opacity: 1; background: #d9f2e3; border-color: #2c8a61; }
 .card .quiz-answers button.wrong { opacity: 1; background: #f8d9db; border-color: var(--berry); }
+
+/* Quiz-Uhr */
+.quiz-timer { display: flex; align-items: center; gap: 10px; margin: -4px 0 14px; }
+.quiz-timer[hidden] { display: none; }
+.quiz-timer span { flex: 1; height: 8px; border-radius: 99px; background: #eadfc6; overflow: hidden; }
+.quiz-timer i { display: block; height: 100%; width: 100%; border-radius: inherit; background: #7b5cc4; transition: width .25s linear, background .3s; }
+.quiz-timer b { min-width: 2ch; text-align: right; font-variant-numeric: tabular-nums; color: #5b3f9e; }
+.quiz-timer.hurry i { background: var(--berry); }
+.quiz-timer.hurry b { color: var(--berry); }
+.quiz-timer.stopped { opacity: .45; }

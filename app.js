@@ -61,7 +61,7 @@
   });
 
   // ---------- Spielstand ----------
-  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [] });
+  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [], quizRun: null });
   let state = fresh();
   try { state = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { /* ohne Speicher spielbar */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ } };
@@ -312,6 +312,7 @@
     okBtn.hidden = false;
     quizBox.hidden = true;
     quizBox.replaceChildren();
+    quizTimer.hidden = true;
     const photo = $("cardPhoto");
     photo.hidden = !f.src;
     if (f.src) photo.src = f.src; else photo.removeAttribute("src");
@@ -346,8 +347,17 @@
   });
 
   // Quiz: Frage tippen, Antworten gemischt zeigen. Liefert true bei richtiger Antwort.
-  const quizBox = $("quizAnswers");
+  // Die Uhr läuft ab dem Aufklappen der Karte gegen einen festen Zeitpunkt, der im
+  // Spielstand liegt: Sie läuft also weiter, wenn die App im Hintergrund ist oder
+  // neu geladen wird. Zeit abgelaufen zählt wie eine falsche Antwort.
+  const quizBox = $("quizAnswers"), quizTimer = $("quizTimer");
+  const QUIZ_MS = (CONTENT.quizSeconds || 40) * 1000;
   function quizCard(f, bonus = true) {
+    if (!state.quizRun || state.quizRun.qi !== f.qi) {
+      state.quizRun = { qi: f.qi, bonus, deadline: Date.now() + QUIZ_MS };
+      save();
+    }
+    const deadline = state.quizRun.deadline;
     const closed = openCard({ ...f, text: f.q }, "Weiter");
     okBtn.hidden = true;
     cardAction = () => {};              // erst antworten, dann geht es weiter
@@ -356,7 +366,52 @@
       const j = Math.floor(Math.random() * (i + 1));
       [opts[i], opts[j]] = [opts[j], opts[i]];
     }
-    let right = false;
+    let right = false, done = false, shown = false;
+
+    // Antwort auswerten; pick === null heißt: Zeit abgelaufen
+    const finish = (pick, btn) => {
+      if (done) return;
+      done = true;
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", update);
+      quizTimer.classList.add("stopped");
+      right = !!(pick && pick.ok);
+      state.quizRun = null;
+      save();
+      if (!shown) return;               // Antworten werden gleich (gesperrt) nachgereicht
+      [...quizBox.children].forEach((x, k) => {
+        x.disabled = true;
+        if (opts[k].ok) x.classList.add("right");
+      });
+      if (btn && !right) btn.classList.add("wrong");
+      const note = document.createElement("small");
+      note.textContent = (right ? "Richtig! 🎉 "
+        : pick ? `Leider nicht. Richtig ist: ${f.answers[0]}. `
+        : `Die Zeit ist abgelaufen ⏰ Richtig wäre: ${f.answers[0]}. `) + (f.note || "");
+      cardText.appendChild(note);
+      okBtn.textContent = right && bonus ? "2 Felder vor 🎉" : "Weiter";
+      okBtn.hidden = false;
+      cardAction = null;
+    };
+
+    const bar = quizTimer.querySelector("i"), secs = quizTimer.querySelector("b");
+    const update = () => {
+      if (done) return;
+      const left = Math.max(0, deadline - Date.now());
+      bar.style.width = `${(left / QUIZ_MS) * 100}%`;
+      secs.textContent = Math.ceil(left / 1000);
+      quizTimer.classList.toggle("hurry", left <= 10000);
+      if (left === 0) {
+        if (typing) typing.skip();      // Frage sofort ganz zeigen
+        finish(null);
+      }
+    };
+    quizTimer.hidden = false;
+    quizTimer.classList.remove("stopped", "hurry");
+    const tick = setInterval(update, 250);
+    document.addEventListener("visibilitychange", update);
+    update();
+
     closed.typed.then(() => {
       opts.forEach((o) => {
         const b = document.createElement("button");
@@ -364,25 +419,13 @@
         b.textContent = o.a;
         b.onclick = (e) => {
           e.stopPropagation();
-          if (quizBox.dataset.done) return;
-          quizBox.dataset.done = "1";
-          right = o.ok;
-          [...quizBox.children].forEach((x, k) => {
-            x.disabled = true;
-            if (opts[k].ok) x.classList.add("right");
-          });
-          if (!o.ok) b.classList.add("wrong");
-          const note = document.createElement("small");
-          note.textContent = (o.ok ? "Richtig! 🎉 " : `Leider nicht. Richtig ist: ${f.answers[0]}. `) + (f.note || "");
-          cardText.appendChild(note);
-          okBtn.textContent = o.ok && bonus ? "2 Felder vor 🎉" : "Weiter";
-          okBtn.hidden = false;
-          cardAction = null;
+          finish(o, b);
         };
         quizBox.appendChild(b);
       });
-      delete quizBox.dataset.done;
       quizBox.hidden = false;
+      shown = true;
+      if (done) { done = false; finish(null); }   // Zeit lief schon ab, bevor die Antworten da waren
     });
     return closed.then(() => right);
   }
@@ -463,8 +506,8 @@
     if (qi >= 0) {
       state.asked.push(qi);
       save();
-      await quizCard({ type: "quiz", icon: "❓", title: "Quizfrage", ...quiz[qi] }, false);
-      await showPhoto();
+      // Foto gibt es nur für eine richtige Antwort
+      if (await quizCard({ type: "quiz", icon: "❓", title: "Quizfrage", qi, ...quiz[qi] }, false)) await showPhoto();
       return;
     }
     const ti = CONTENT.tasks.findIndex((_, i) => !state.tasksDone.includes(i));
@@ -477,15 +520,29 @@
     if (!(await showPhoto())) await openCard(fields[WAIT]);
   }
 
+  async function quizBonus() {
+    await move(Math.min(state.pos + 2, WAIT));
+    await land(false);
+  }
+
+  // Wurde die App während einer Quizfrage geschlossen, geht es mit derselben
+  // Frage und der restlichen Zeit weiter (oder die Zeit ist inzwischen um).
+  async function resumeQuiz() {
+    const run = state.quizRun, q = run && (CONTENT.quiz || [])[run.qi];
+    if (!q) { state.quizRun = null; save(); return; }
+    busy = true; render();
+    const right = await quizCard({ type: "quiz", icon: "❓", title: "Quizfrage", qi: run.qi, ...q }, run.bonus);
+    if (right) { if (run.bonus) await quizBonus(); else await showPhoto(); }
+    save();
+    busy = false; render();
+  }
+
   async function land(allowMove) {
     const f = fields[state.pos];
     if (f.type === "quiz") {
       if (!state.asked.includes(f.qi)) state.asked.push(f.qi);
       save();
-      if (await quizCard(f)) {
-        await move(Math.min(state.pos + 2, WAIT));
-        await land(false);
-      }
+      if (await quizCard(f)) await quizBonus();
     } else if (f.type === "cat") {
       await openCard({ ...f, type: "photo" }, "Schön ❤️");
     } else if (f.type === "reward") {
@@ -610,5 +667,6 @@
   showDie(cardDie, 1);
   snow();
   render();
+  if (state.quizRun) resumeQuiz();
   if (document.fonts) document.fonts.ready.then(placeToken);
 })();

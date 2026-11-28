@@ -49,8 +49,10 @@ const CONTENT = {
   ],
 
   // Lila Quizfelder ❓: Fragen über uns. Die ERSTE Antwort ist immer die richtige,
-  // im Spiel werden sie gemischt. Richtig = 2 Felder vor. note ist optional.
+  // im Spiel werden sie gemischt. Richtig = 2 Felder vor, falsch oder Zeit um = nichts.
+  // note ist optional.
   // Bis zu 9 Fragen, sie ersetzen einen Teil der grünen Aufgabenfelder.
+  quizSeconds: 40,   // so lange hat sie pro Frage Zeit (läuft auch im Hintergrund weiter)
   quiz: [
     { q: "Wo war unser erstes Date?", answers: ["Rees", "Emmerich", "Wesel"] },
     { q: "Was haben wir beim ersten Treffen getrunken?", answers: ["4bro", "Bratee", "Dirtea"] },
