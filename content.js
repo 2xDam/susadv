@@ -34,7 +34,7 @@ const CONTENT = {
   // 🎀-Feld vorbeizieht. Alle sind garantiert, nur der Tag ist eine Überraschung.
   // So viele Einträge wie hier stehen, so viele 🎀-Felder hat das Brett.
   bigGifts: [
-    "Körperlotion",   // vorläufig, kommt noch
+    "„Was für schöne Füße“",
     "Riechdosen",
     "Tigerbalm",
     "Peeling",
