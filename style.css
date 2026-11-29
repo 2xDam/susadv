@@ -112,6 +112,23 @@ main { position: relative; z-index: 1; }
 }
 .cell.quiz { background: linear-gradient(160deg, #a98be0, #5b3f9e); color: #fff; }
 .cell.milestone { background: linear-gradient(160deg, #a9dcf5, #3b7cae); color: #fff; }
+/* Noch nicht eingesammelte 🎀-Felder leuchten und die Schleife wippt */
+.cell.milestone:not(.got) {
+  font-size: 28px;
+  outline: 2px solid #d9f1ff; outline-offset: 2px;
+  animation: ribbon-glow 2s ease-in-out infinite;
+}
+.cell.milestone:not(.got)::before {
+  content: "✨"; position: absolute; top: -9px; right: -7px; font-size: 15px;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+@keyframes ribbon-glow {
+  50% { box-shadow: inset 0 -4px 0 rgba(0,0,0,.14), 0 0 20px 5px rgba(140,205,245,.85); transform: scale(1.06); }
+}
+@keyframes twinkle { 50% { opacity: .35; transform: scale(.75) rotate(20deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .cell.milestone:not(.got), .cell.milestone:not(.got)::before { animation: none; }
+}
 .cell.cat { background: #fff; }
 .cell.cat .thumb { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); object-fit: cover; border-radius: 13px; }
 .cell.cat .num {
@@ -188,6 +205,10 @@ main { position: relative; z-index: 1; }
 .sack li.done button { background: rgba(255,255,255,.12); color: var(--muted); box-shadow: none; }
 .sack li.done .txt { text-decoration: line-through; }
 .sack li.done .state { color: var(--muted); }
+
+.answers ol { margin: 14px 0 0; padding: 0 0 0 26px; display: grid; gap: 10px; color: var(--cream); line-height: 1.35; }
+.answers li b { display: block; color: var(--gold); }
+.answers li small { color: var(--muted); }
 
 .test-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 28px; padding: 0 16px; }
 .test-tools[hidden] { display: none; }
@@ -317,6 +338,7 @@ main { position: relative; z-index: 1; }
 .card.task .card-kind { color: var(--pine); }
 .card.special .card-kind { color: var(--gold-deep); }
 .card.milestone .card-kind { color: #2f6d9c; }
+.card.surprise .card-kind { color: #5b3f9e; }
 .card.goal .card-kind { color: var(--gold-deep); }
 .card.goal h3 { font-size: 40px; color: var(--berry); }
 .card p#cardText small { display: block; margin-top: 6px; font-size: 14px; color: #7a6a5a; }

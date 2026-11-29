@@ -15,7 +15,7 @@ const CONTENT = {
     { text: "{n} Minuten Nackenmassage", dice: 5 },
     { text: "{n} Minuten Rückenkraulen", dice: 3 },
     { text: "Wir schauen einen Film deiner Wahl" },
-    { text: "Du schläfst aus, ich übernehme den Morgen und bringe dir Frühstück ans Bett" },
+    { text: "Du schläfst aus und ich bringe dir Frühstück ans Bett" },
     { text: "Abendessen ans Bett" },
     { text: "Spieleabend: Du suchst das Spiel aus, und ich lasse dich nicht absichtlich gewinnen" },
     { text: "Nein-Joker: Einmal etwas ablehnen, ohne Diskussion", once: true },
@@ -30,15 +30,17 @@ const CONTENT = {
     { text: "Essen bestellen: Du suchst aus, ich zahle", once: true },
   ],
 
-  // Wohlfühl-Bonus (🎀): Diese Geschenke gibt es der Reihe nach, sobald sie an einem
-  // 🎀-Feld vorbeizieht. Alle sind garantiert, nur der Tag ist eine Überraschung.
-  // So viele Einträge wie hier stehen, so viele 🎀-Felder hat das Brett.
-  bigGifts: [
-    "„Was für schöne Füße“",
-    "Riechdosen",
-    "Tigerbalm",
-    "Peeling",
-    // "Geschenk Nr. 5",
+  // Wohlfühl-Bonus (🎀): Meilensteine, gleichmäßig übers Brett verteilt. Zieht sie an einem
+  // vorbei, darf sie sich ein Wohlfühl-Geschenk aussuchen (welche es gibt, steht bewusst nicht hier).
+  // bigGifts = Anzahl der 🎀-Felder. In bigGiftText wird {n} zur Nummer, {total} zur Anzahl.
+  bigGifts: 4,
+  bigGiftText: "Meilenstein {n} von {total}: Du darfst dir eines deiner Wohlfühl-Geschenke aussuchen!",
+
+  // Überraschungen: Erscheinen nach dem Wurf des jeweiligen Tages (day: 6 = 6. Dezember),
+  // sobald alles andere (Aufgabe, Gutschein usw.) erledigt ist. Jede kommt nur einmal.
+  // Würfelt sie den Tag erst später nach, kommt die Überraschung mit diesem Wurf.
+  surprises: [
+    { day: 6, icon: "🧙", title: "Ein Zauberer war da!", text: "Ein Zauberer hat dir einen Wunsch erfüllt. Suche am heißesten Ort in der Wohnung" },
   ],
 
   // Grüne Felder: kleine Aufgaben
@@ -52,7 +54,7 @@ const CONTENT = {
   // im Spiel werden sie gemischt. Richtig = 2 Felder vor, falsch oder Zeit um = nichts.
   // note ist optional.
   // Bis zu 9 Fragen, sie ersetzen einen Teil der grünen Aufgabenfelder.
-  quizSeconds: 40,   // so lange hat sie pro Frage Zeit (läuft auch im Hintergrund weiter)
+  quizSecondsPerPip: 15,   // Antwortzeit = gewürfelte Augen × 15 Sekunden (läuft auch im Hintergrund weiter)
   quiz: [
     { q: "Wo war unser erstes Date?", answers: ["Rees", "Emmerich", "Wesel"] },
     { q: "Was haben wir beim ersten Treffen getrunken?", answers: ["4bro", "Bratee", "Dirtea"] },
@@ -70,10 +72,10 @@ const CONTENT = {
   // Reihenfolge = Reihenfolge hier. Bilder liegen im Ordner photos/.
   photos: [
     { src: "photos/7.jpg", text: "Eingemummelt im Nebelwald." },
-    { src: "photos/2.jpg", text: "Dieser Blick sagt mehr als tausend Worte. 😄" },
-    { src: "photos/8.jpg", text: "Der kleine Kerl mit dem Hut hat uns beide um den Rüssel gewickelt." },
-    { src: "photos/1.jpg", text: "Schick gemacht für einen schönen Abend zu zweit." },
-    { src: "photos/6.jpg", text: "Kuscheln unter der Lichterkette, zu dritt." },
+    { src: "photos/2.jpg", text: "Warum geiert Oma so?" },
+    { src: "photos/8.jpg", text: "Um den Rüssel gewickelt" },
+    { src: "photos/1.jpg", text: "Stil-Ikonen" },
+    { src: "photos/6.jpg", text: "Die Familie vereint ❤️" },
     { src: "photos/5.jpg", text: "Ein kleiner Vorgeschmack darauf, wie toll wir mal aussehen werden 😍" },
   ],
 
@@ -83,15 +85,15 @@ const CONTENT = {
   catPhotos: [
     { src: "photos/13.jpg", title: "Grüße von Ennos Kindern 🐾", text: "Waren wir nicht süß? Schöne Weihnachtszeit auch von uns!" },
     { src: "photos/3.jpg", text: "Enno schaut vorbei und fragt, ob du heute schon gekuschelt hast." },
-    { src: "photos/14.jpg", text: "Enno ist eingekuschelt und bereit für den Winter. Schöne Grüße!" },
+    { src: "photos/14.jpg", text: "Business as usual" },
     { src: "photos/11.jpg", text: "Enno hat zu diesem Feld eine sehr klare Meinung." },
-    { src: "photos/4.jpg", text: "Kein Gewinn, aber Enno sagt: Frisur sitzt." },
+    { src: "photos/4.jpg", text: "Bad-Hair-Day kenne ich nicht" },
     { src: "photos/12.jpg", text: "Sonnige Grüße von Enno aus dem Garten." },
-    { src: "photos/15.jpg", text: "Einer schläft, Enno passt auf. Schöne Grüße vom Sofa!" },
-    { src: "photos/10.jpg", text: "Und das hier ist Ennos Meinung zum Thema Privatsphäre." },
+    { src: "photos/15.jpg", text: "ÄÄÄÄÄÄÄHHH. Der pennt ja schon wieder" },
+    { src: "photos/10.jpg", text: "LG vom Dreamteam" },
     { src: "photos/9.jpg", text: "Zum Schluss liebe Grüße von Enno und Lieblingsmensch." },
   ],
 
   // Heiligabend: Der letzte Wurf landet immer hier, vorher ist das Feld unerreichbar.
-  goal: "Frohe Weihnachten! Der Würfel hat heute nur eine Richtung gekannt. Heute wartet etwas Kuscheliges auf dich, das normalerweise dicht gedrängt in einer Dose wohnt 🐟",
+  goal: "Gut gespielt 😉 Vielleicht weißt du ja schon, was der Jackpot ist? Er hält sich gerne im Nassen auf, vielleicht suchst du mal dort?",
 };

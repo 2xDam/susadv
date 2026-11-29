@@ -13,8 +13,8 @@
   // ---------- Felder ----------
   const SPECIALS = [
     { icon: "🛷", title: "Schlittenfahrt", text: "Der Schlitten nimmt dich mit: 2 Felder vor!", move: 2 },
-    { icon: "🎲", title: "Wichtelglück", text: "Die Wichtel schenken dir einen Extrawurf.", reroll: true },
-    { icon: "🌨️", title: "Schneegestöber", text: "Du siehst die Hand vor Augen nicht: 2 Felder zurück.", move: -2 },
+    { icon: "🎲", title: "Würfelglück", text: "Hast du ein Glück: Würfel nochmal!", reroll: true },
+    { icon: "🌨️", title: "Ausgerutscht!", text: "Pech gehabt, gehe zwei Felder zurück.", move: -2 },
   ];
 
   const fields = [];
@@ -30,7 +30,7 @@
   }
 
   // Meilensteine gleichmäßig verteilen, jeweils auf das nächstgelegene Ruhefeld
-  const BIG = CONTENT.bigGifts.length;
+  const BIG = CONTENT.bigGifts;
   for (let k = 1; k <= BIG; k++) {
     const ideal = (k * WAIT) / (BIG + 1);
     let best = -1;
@@ -61,7 +61,7 @@
   });
 
   // ---------- Spielstand ----------
-  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [], quizRun: null });
+  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [], quizRun: null, surprised: [] });
   let state = fresh();
   try { state = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { /* ohne Speicher spielbar */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ } };
@@ -227,6 +227,7 @@
     cells.forEach((c, i) => {
       c.classList.toggle("visited", state.seen.includes(i) && i !== state.pos);
       c.classList.toggle("here", i === state.pos);
+      c.classList.toggle("got", state.got.includes(i));
     });
 
     const now = new Date(), open = openDays(), left = rollsLeft();
@@ -263,7 +264,7 @@
   }
 
   // ---------- Karte ----------
-  const KIND = { quiz: "Wie gut kennst du uns?", reward: "Gutschein", task: "Aufgabe", special: "Ereignis", milestone: "Für dich", wait: "Fast geschafft", goal: "Heiligabend", photo: "Erinnerung" };
+  const KIND = { quiz: "Wie gut kennst du uns?", reward: "Gutschein", task: "Aufgabe", special: "Ereignis", milestone: "Für dich", wait: "Fast geschafft", goal: "Heiligabend", photo: "Erinnerung", surprise: "Überraschung" };
   const card = $("card"), cardDie = $("cardDie");
   let cardAction = null;   // solange gesetzt, führt der Knopf eine Aktion aus statt zu schließen
   let typing = null;       // läuft gerade die Schreibmaschine?
@@ -351,13 +352,17 @@
   // Spielstand liegt: Sie läuft also weiter, wenn die App im Hintergrund ist oder
   // neu geladen wird. Zeit abgelaufen zählt wie eine falsche Antwort.
   const quizBox = $("quizAnswers"), quizTimer = $("quizTimer");
-  const QUIZ_MS = (CONTENT.quizSeconds || 40) * 1000;
+  // Antwortzeit = Augen des letzten Wurfs × quizSecondsPerPip
+  const PIP_MS = (CONTENT.quizSecondsPerPip || 15) * 1000;
+  let lastRoll = 3;
   function quizCard(f, bonus = true) {
     if (!state.quizRun || state.quizRun.qi !== f.qi) {
-      state.quizRun = { qi: f.qi, bonus, deadline: Date.now() + QUIZ_MS };
+      const total = lastRoll * PIP_MS;
+      state.quizRun = { qi: f.qi, bonus, deadline: Date.now() + total, total };
       save();
     }
     const deadline = state.quizRun.deadline;
+    const QUIZ_MS = state.quizRun.total || 40000;
     const closed = openCard({ ...f, text: f.q }, "Weiter");
     okBtn.hidden = true;
     cardAction = () => {};              // erst antworten, dann geht es weiter
@@ -476,17 +481,15 @@
       const pos = passed.shift();
       if (state.got.includes(pos)) continue;
       state.got.push(pos);
-      const text = CONTENT.bigGifts[state.big++] || "Ein Überraschungsgeschenk";
+      const text = CONTENT.bigGiftText.replace("{n}", ++state.big).replace("{total}", BIG);
       state.sack.push({ text, done: false, kind: "big" });
       save(); render();
       await openCard({ type: "milestone", icon: "🎀", title: "Wohlfühl-Bonus!", text }, "In den Gabensack");
     }
   }
 
-  async function move(target) {
-    await walk(target);
-    await claimMilestones();
-  }
+  // 🎀-Meldungen kommen erst, wenn das Feld, auf dem sie gelandet ist, erledigt ist
+  const move = walk;
 
   // Nächstes Foto aus einer Liste zeigen; false, wenn alle schon dran waren
   async function showPhoto() {
@@ -533,6 +536,8 @@
     busy = true; render();
     const right = await quizCard({ type: "quiz", icon: "❓", title: "Quizfrage", qi: run.qi, ...q }, run.bonus);
     if (right) { if (run.bonus) await quizBonus(); else await showPhoto(); }
+    await claimMilestones();
+    await surprises();
     save();
     busy = false; render();
   }
@@ -570,6 +575,16 @@
     }
   }
 
+  // Überraschungen des Tages zeigen, sobald der Wurf für diesen Tag gemacht und alles erledigt ist
+  async function surprises() {
+    for (const [i, sp] of (CONTENT.surprises || []).entries()) {
+      if (sp.day > state.rolls || state.surprised.includes(i)) continue;
+      state.surprised.push(i);
+      save();
+      await openCard({ type: "surprise", icon: sp.icon || "✨", title: sp.title || "Überraschung!", text: sp.text }, "Juhu!");
+    }
+  }
+
   async function roll() {
     if (busy || rollsLeft() === 0 || state.pos === LAST) return;
     busy = true; render();
@@ -578,6 +593,7 @@
     if (usesBonus) state.bonus--; else state.rolls++;
     const finale = !usesBonus && state.rolls === DAYS;   // letzter Wurf an Heiligabend
     const n = d6();
+    lastRoll = n;
 
     await throwDie($("die"), finale ? "fish" : n, finale);
     await sleep(350);
@@ -592,6 +608,8 @@
       await land(true);
     }
 
+    await claimMilestones();
+    await surprises();
     save();
     busy = false; render();
   }
@@ -653,6 +671,20 @@
       f.style.animationDelay = -Math.random() * 20 + "s";
       box.appendChild(f);
     }
+  }
+
+  // ---------- Lösungen (nur für dich: ?antworten oder ?test) ----------
+  if (TEST || new URLSearchParams(location.search).has("antworten")) {
+    const list = $("answersList");
+    (CONTENT.quiz || []).forEach((q) => {
+      const li = document.createElement("li");
+      li.innerHTML = "<span></span><b></b>";
+      li.querySelector("span").textContent = q.q;
+      li.querySelector("b").textContent = q.answers[0];
+      if (q.note) li.insertAdjacentHTML("beforeend", "<small></small>"), li.querySelector("small").textContent = q.note;
+      list.appendChild(li);
+    });
+    $("answers").hidden = false;
   }
 
   // ---------- Start ----------

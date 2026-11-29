@@ -10,18 +10,18 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="apple-mobile-web-app-title" content="Adventsrennen">
+  <meta name="apple-mobile-web-app-title" content="&lt;3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=202611191026">
+  <link rel="stylesheet" href="style.css?v=202611291300">
 </head>
 <body>
   <div class="snow" id="snow" aria-hidden="true"></div>
 
   <header class="hero">
     <div class="garland" aria-hidden="true"></div>
-    <p class="eyebrow">Dein Race to Christmas</p>
+    <p class="eyebrow">Wirst du der Maestro?</p>
     <h1 id="title">Susens Adventsrennen</h1>
     <p class="lead" id="lead">Um dir die Adventszeit noch etwas zu versüßen, hast du hier die Chance, dir deinen Adventskalender mit ein paar kleinen Gutscheinen und Goodies aufzuwerten. Ich hoffe, du landest auf den richtigen Feldern, und wünsche dir viel Spaß 🙂 Ich liebe dich!</p>
   </header>
@@ -53,6 +53,12 @@
       <h2 id="sackTitle">Dein Gabensack</h2>
       <p class="hint" id="sackHint">Noch leer. Gewonnene Geschenke landen hier. Tippe ein Geschenk an, sobald du es eingelöst hast.</p>
       <ul id="sackList"></ul>
+    </section>
+
+    <section class="sack answers" id="answers" aria-labelledby="answersTitle" hidden>
+      <h2 id="answersTitle">Lösungen</h2>
+      <p class="hint">Nur sichtbar mit ?antworten oder ?test in der Adresse.</p>
+      <ol id="answersList"></ol>
     </section>
 
     <div class="test-tools" id="testTools" hidden>
@@ -166,7 +172,7 @@
     </symbol>
   </svg>
 
-  <script src="content.js?v=202611191026"></script>
-  <script src="app.js?v=202611191026"></script>
+  <script src="content.js?v=202611291300"></script>
+  <script src="app.js?v=202611291300"></script>
 </body>
 </html>
