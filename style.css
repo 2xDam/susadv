@@ -339,6 +339,7 @@ main { position: relative; z-index: 1; }
 .card.special .card-kind { color: var(--gold-deep); }
 .card.milestone .card-kind { color: #2f6d9c; }
 .card.surprise .card-kind { color: #5b3f9e; }
+.card.fish .card-kind { color: #2f6d9c; }
 .card.goal .card-kind { color: var(--gold-deep); }
 .card.goal h3 { font-size: 40px; color: var(--berry); }
 .card p#cardText small { display: block; margin-top: 6px; font-size: 14px; color: #7a6a5a; }

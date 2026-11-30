@@ -3,6 +3,7 @@
   const WAIT = LAST - 1;      // Wartefeld vor dem Ziel
   const COLS = 5;
   const DAYS = 24;
+  const FISH = CONTENT.fishNeeded ?? 2;   // Sardinen für den Jackpot
   const KEY = "susadv-v2";
   const TEST = new URLSearchParams(location.search).has("test");
 
@@ -61,7 +62,7 @@
   });
 
   // ---------- Spielstand ----------
-  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [], quizRun: null, surprised: [] });
+  const fresh = () => ({ pos: 0, rolls: 0, bonus: 0, seen: [0], sack: [], big: 0, got: [], bag: [], onceWon: [], photo: 0, asked: [], tasksDone: [], quizRun: null, surprised: [], right: [], finale: false });
   let state = fresh();
   try { state = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) { /* ohne Speicher spielbar */ }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignorieren */ } };
@@ -234,6 +235,8 @@
     $("statDay").textContent = TEST ? "Testmodus" : now.toLocaleDateString("de-DE", { day: "numeric", month: "long" });
     $("statRolls").textContent = left;
     $("statPos").textContent = `${state.pos} / ${LAST}`;
+    const fish = state.right.length;
+    $("statFish").textContent = fish < FISH ? `${fish} / ${FISH} 🐟` : `${fish} 🐟 ✓`;
 
     let hint;
     if (state.pos === LAST) hint = "Frohe Weihnachten! 🎄";
@@ -264,7 +267,7 @@
   }
 
   // ---------- Karte ----------
-  const KIND = { quiz: "Wie gut kennst du uns?", reward: "Gutschein", task: "Aufgabe", special: "Ereignis", milestone: "Für dich", wait: "Fast geschafft", goal: "Heiligabend", photo: "Erinnerung", surprise: "Überraschung" };
+  const KIND = { quiz: "Wie gut kennst du uns?", reward: "Gutschein", task: "Aufgabe", special: "Ereignis", milestone: "Für dich", wait: "Fast geschafft", goal: "Heiligabend", photo: "Erinnerung", surprise: "Überraschung", fish: "Für den Jackpot" };
   const card = $("card"), cardDie = $("cardDie");
   let cardAction = null;   // solange gesetzt, führt der Knopf eine Aktion aus statt zu schließen
   let typing = null;       // läuft gerade die Schreibmaschine?
@@ -371,7 +374,7 @@
       const j = Math.floor(Math.random() * (i + 1));
       [opts[i], opts[j]] = [opts[j], opts[i]];
     }
-    let right = false, done = false, shown = false;
+    let right = false, done = false, shown = false, caught = false;
 
     // Antwort auswerten; pick === null heißt: Zeit abgelaufen
     const finish = (pick, btn) => {
@@ -381,8 +384,9 @@
       document.removeEventListener("visibilitychange", update);
       quizTimer.classList.add("stopped");
       right = !!(pick && pick.ok);
+      if (right && !state.right.includes(f.qi)) { state.right.push(f.qi); caught = true; }
       state.quizRun = null;
-      save();
+      save(); render();
       if (!shown) return;               // Antworten werden gleich (gesperrt) nachgereicht
       [...quizBox.children].forEach((x, k) => {
         x.disabled = true;
@@ -390,7 +394,7 @@
       });
       if (btn && !right) btn.classList.add("wrong");
       const note = document.createElement("small");
-      note.textContent = (right ? "Richtig! 🎉 "
+      note.textContent = (right ? (caught ? "Richtig! 🎉 Dafür gibt es eine Sardine 🐟 " : "Richtig! 🎉 ")
         : pick ? `Leider nicht. Richtig ist: ${f.answers[0]}. `
         : `Die Zeit ist abgelaufen ⏰ Richtig wäre: ${f.answers[0]}. `) + (f.note || "");
       cardText.appendChild(note);
@@ -432,7 +436,21 @@
       shown = true;
       if (done) { done = false; finish(null); }   // Zeit lief schon ab, bevor die Antworten da waren
     });
-    return closed.then(() => right);
+    return closed.then(async () => {
+      if (caught) await fishCard();
+      return right;
+    });
+  }
+
+  // Eigene Karte für jede gefangene Sardine, damit klar ist, wofür sie gut sind
+  function fishCard() {
+    const n = state.right.length, missing = FISH - n;
+    const text = missing > 0
+      ? `Du hast deine ${n === 1 ? "erste" : `${n}.`} Sardine gefangen! Für den Jackpot an Heiligabend brauchst du mindestens ${FISH}. ${missing === 1 ? "Eine fehlt noch." : `Es fehlen noch ${missing}.`}`
+      : missing === 0
+        ? `Sardine Nr. ${n}! Damit hast du genug, um an Heiligabend den Jackpot zu locken 🎉`
+        : `Sardine Nr. ${n}! Für den Jackpot hast du längst genug, aber jede weitere zeigt, wie gut du uns kennst 😉`;
+    return openCard({ type: "fish", icon: "🐟", title: "Sardine gefangen!", text }, "In den Eimer");
   }
 
   // Gutschein mit Würfel: erst würfeln, dann wandert er in den Sack
@@ -534,8 +552,9 @@
     const run = state.quizRun, q = run && (CONTENT.quiz || [])[run.qi];
     if (!q) { state.quizRun = null; save(); return; }
     busy = true; render();
-    const right = await quizCard({ type: "quiz", icon: "❓", title: "Quizfrage", qi: run.qi, ...q }, run.bonus);
-    if (right) { if (run.bonus) await quizBonus(); else await showPhoto(); }
+    const right = await quizCard({ type: "quiz", icon: "❓", title: state.finale ? "Rettungsfrage" : "Quizfrage", qi: run.qi, ...q }, run.bonus);
+    if (state.finale) await finishFinale();
+    else if (right) { if (run.bonus) await quizBonus(); else await showPhoto(); }
     await claimMilestones();
     await surprises();
     save();
@@ -585,6 +604,31 @@
     }
   }
 
+  // Heiligabend: Ohne genug Sardinen erst Rettungsfragen (falsch beantwortete oder offene),
+  // dann geht es zum Jackpot. Läuft auch nach einem Neuladen mittendrin weiter.
+  async function finishFinale() {
+    const quiz = CONTENT.quiz || [];
+    if (state.right.length < FISH) {
+      const missing = FISH - state.right.length;
+      await openCard({ type: "goal", icon: "🐟", title: "Fast am Jackpot!",
+        text: `Der Jackpot lässt sich nur mit ${FISH} Sardinen locken, dir ${missing === 1 ? "fehlt noch eine" : `fehlen noch ${missing}`}. Beantworte noch ein paar Fragen, um sie zu fangen!` }, "Los geht's");
+    }
+    while (state.right.length < FISH) {
+      const qi = quiz.findIndex((_, i) => !state.right.includes(i) && !state.asked.includes(i));
+      const retry = quiz.findIndex((_, i) => !state.right.includes(i));
+      const pick = qi >= 0 ? qi : retry;
+      if (pick < 0) break;               // keine Fragen mehr übrig: Jackpot gibt es trotzdem
+      if (!state.asked.includes(pick)) state.asked.push(pick);
+      lastRoll = 6;
+      save();
+      await quizCard({ type: "quiz", icon: "❓", title: "Rettungsfrage", qi: pick, ...quiz[pick] }, false);
+    }
+    await move(LAST);
+    state.finale = false;
+    save();
+    await land(false);
+  }
+
   async function roll() {
     if (busy || rollsLeft() === 0 || state.pos === LAST) return;
     busy = true; render();
@@ -599,8 +643,9 @@
     await sleep(350);
 
     if (finale) {
-      await move(LAST);
-      await land(false);
+      state.finale = true;
+      save();
+      await finishFinale();
     } else if (state.pos === WAIT) {
       await atFireplace();
     } else {
@@ -700,5 +745,6 @@
   snow();
   render();
   if (state.quizRun) resumeQuiz();
+  else if (state.finale && state.pos !== LAST) { busy = true; render(); finishFinale().then(() => { busy = false; render(); }); }
   if (document.fonts) document.fonts.ready.then(placeToken);
 })();

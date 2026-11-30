@@ -94,6 +94,11 @@ const CONTENT = {
     { src: "photos/9.jpg", text: "Zum Schluss liebe Grüße von Enno und Lieblingsmensch." },
   ],
 
+  // Sardinen: Jede richtig beantwortete Quizfrage (unterwegs oder am Ziel) bringt eine.
+  // Für den Jackpot an Heiligabend braucht sie mindestens so viele. Hat sie zu wenige,
+  // bekommt sie vorher falsch beantwortete oder offene Fragen, bis es reicht.
+  fishNeeded: 2,
+
   // Heiligabend: Der letzte Wurf landet immer hier, vorher ist das Feld unerreichbar.
   goal: "Gut gespielt 😉 Vielleicht weißt du ja schon, was der Jackpot ist? Er hält sich gerne im Nassen auf, vielleicht suchst du mal dort?",
 };
